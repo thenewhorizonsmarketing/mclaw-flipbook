@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>MC Law School Composite — Flipbook (turn.js)</title>
+  <!-- Try real jQuery; a micro-shim below takes over if this is blocked/offline -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root{
+      --brand-bg:#0C2340;           /* MC Blue */
+      --brand-ink:#ffffff;          /* White */
+      --brand-accent:#C99700;       /* Choctaw Gold */
+      --flip-duration:700ms;        /* Flip animation timing */
+      --flip-ease:cubic-bezier(.22,1,.36,1);
+      --page-w:900px;               /* Design canvas size before scaling */
+      --page-h:600px;
+      --gutter:24px;
+    }
+
+    html,body{height:100%;margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;color:var(--brand-ink);background:var(--brand-bg)}
+
+    .wrap{display:grid;grid-template-columns:280px 1fr;gap:16px;padding:16px;max-width:1500px;margin:0 auto;box-sizing:border-box}
+    @media (max-width:900px){.wrap{grid-template-columns:1fr}}
+
+    .sidebar{background:#0C2340;border-radius:16px;box-shadow:0 10px 20px rgba(0,0,0,.2);padding:16px;position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow-y:auto}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    .brand-logo{width:40px;height:40px;border-radius:8px;background:#C99700;display:grid;place-items:center;font-weight:700;color:#0C2340}
+    .brand h1{font-size:18px;margin:0}
+
+    .search{display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0 16px}
+    .search input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #C99700;font-size:14px;background:transparent;color:#ffffff}
+    .search button,.nav button{padding:10px 12px;border-radius:10px;border:1px solid #C99700;background:transparent;cursor:pointer;font-size:14px;color:#ffffff}
+    .search button:hover,.nav button:hover{background:#C99700;color:#0C2340}
+
+    .az{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+    .az button{border:1px solid #C99700;padding:8px 0;border-radius:8px;background:transparent;cursor:pointer;font-weight:600;color:#C99700}
+    .az button:disabled{opacity:.4;cursor:not-allowed}
+    .az button:not(:disabled):hover{background:#C99700;color:#0C2340}
+
+    .nav{display:flex;gap:8px;margin-top:12px}
+    .stats{font-size:12px;color:rgba(255,255,255,.85);margin-top:10px}
+
+    .stage{display:grid;place-items:center;min-height:320px}
+    .magazine-outer{width:min(100%,var(--page-w));max-width:100%;position:relative;aspect-ratio:3/2}
+    @supports not (aspect-ratio: 3 / 2){ .magazine-outer{height:var(--page-h)} }
+    .magazine-scale{width:100%;height:100%;position:relative;overflow:hidden}
+
+    #magazine{width:var(--page-w);height:var(--page-h);transform-origin:top left;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(var(--scale,1));box-shadow:0 20px 40px rgba(0,0,0,.12);border-radius:12px;overflow:hidden;background:var(--brand-bg);perspective:1200px;transform-style:preserve-3d}.page{background:var(--brand-bg);box-sizing:border-box;padding:24px;position:relative;width:100%;height:100%;color:var(--brand-ink);backface-visibility:hidden}
+    .page .num{position:absolute;bottom:12px;right:16px;font-size:12px;color:var(--brand-accent)}
+
+    .cover{display:grid;place-items:center;text-align:center}
+    .cover h2{font-size:44px;line-height:1.05;margin:0 0 6px;color:var(--brand-ink)}
+    .cover .sub{font-size:16px;color:var(--brand-accent)}
+
+    /* Featured section on cover */
+    .featured{max-width:820px;margin:18px auto 0;padding:12px;border:1px solid rgba(201,151,0,.35);border-radius:12px;background:rgba(255,255,255,0.04)}
+    .featured h3{margin:0 0 10px;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-accent);text-align:left}
+    .fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    @media (max-width:680px){.fgrid{grid-template-columns:1fr}}
+    .fcard{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;padding:10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(201,151,0,.25)}
+    .fcard img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:#f1f5f9}
+    .fcard h4{margin:0 0 2px;font-size:15px;color:#fff}
+    .frole{font-size:12px;color:var(--brand-accent)}
+
+    .divider{display:grid;place-items:center;background:#0C2340;color:#C99700;text-transform:uppercase;letter-spacing:2px}
+    .divider h3{font-size:40px;margin:0}
+
+    .cards{display:grid;grid-template-columns:1fr 1fr;gap:var(--gutter);height:100%;align-content:start;grid-auto-rows:minmax(min-content, auto)}.card{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center;padding:12px;border:1px solid rgba(201,151,0,.35);border-radius:12px;background:#ffffff}
+    .card img{width:84px;height:84px;border-radius:10px;object-fit:cover;background:#f1f5f9}
+    .card h4{margin:0 0 4px;font-size:16px;color:#0C2340;line-height:1.25;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .meta{font-size:12px;color:#334155;line-height:1.3;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .tags{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+    .tag{font-size:11px;background:transparent;color:#C99700;padding:3px 6px;border-radius:999px;border:1px solid #C99700}
+
+    .jump{position:absolute;top:12px;right:12px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;background:#C99700;color:#0C2340;padding:4px 10px;border-radius:999px;box-shadow:0 6px 12px rgba(0,0,0,.15);z-index:5;pointer-events:none}
+
+    .home-btn{display:block;width:100%;margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid #C99700;background:transparent;box-shadow:0 6px 12px rgba(0,0,0,.12);cursor:pointer;font-size:14px;color:#ffffff;text-align:center}
+    .home-btn:hover{background:#C99700;color:#0C2340}
+
+    .debug{display:none;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;background:rgba(0,0,0,.25);padding:8px;border-radius:8px;margin-top:10px}
+
+    /* Print */
+    @media print{.wrap{display:block;padding:0}.sidebar{display:none}#magazine,.magazine-outer,.magazine-scale{all:unset}.page{page-break-after:always;margin:0;padding:16px}}
+
+    /* Flip shim animation layers */
+    .flip-enter,.flip-exit{position:absolute;top:0;left:0;width:100%;height:100%}
+    .flip-enter{transform-origin:left center; transform:rotateY(-180deg)}
+    .flip-exit{transform-origin:right center}
+    .animating .flip-enter{transition:transform var(--flip-duration) var(--flip-ease); transform:rotateY(0deg)}
+    .animating .flip-exit{transition:transform var(--flip-duration) var(--flip-ease); transform:rotateY(180deg)}
+
+    /* Vignette when letterboxed */
+    .magazine-scale::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 120% at 50% 50%, rgba(0,0,0,0) 60%, rgba(0,0,0,.35) 100%);opacity:var(--vignette,.18);transition:opacity .25s ease}
+
+    /* Mobile-first tweaks */
+    @media (max-width:900px){
+      .sidebar{position:static;max-height:none}
+      .stage{min-height:calc(100vh - 220px)}
+      .wrap{padding:8px}
+    }
+
+    /* Floating mobile control bar */
+    .mobile-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:9999;display:none;gap:8px;background:rgba(12,35,64,.75);backdrop-filter:blur(6px);border:1px solid rgba(201,151,0,.35);border-radius:14px;padding:8px}
+    .mobile-nav button{min-width:72px;padding:10px 12px;border-radius:10px;border:1px solid #C99700;background:transparent;color:#fff;font-size:14px}
+    .mobile-nav button:hover{background:#C99700;color:#0C2340}
+    @media (max-width:900px){.mobile-nav{display:flex}}
+    @media (max-width:680px){.cards{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="sidebar" aria-label="controls">
+      <div class="brand">
+        <div class="brand-logo">AD</div>
+        <div>
+          <h1>MC Law School Composite</h1>
+          <div class="stats"><span id="count">0</span> entries • <span id="year">Class of 1980</span></div>
+        </div>
+      </div>
+      <div class="search">
+        <input id="search" type="search" placeholder="Search name, office, year…" aria-label="Search alumni" />
+        <button id="btnSearch" title="Find & jump" type="button">Find</button>
+      </div>
+      <div class="az" aria-label="A–Z jump"></div>
+      <div class="nav"><button id="prev" type="button">⟵ Prev</button><button id="next" type="button">Next ⟶</button></div>
+      <div class="stats" id="pageStat" aria-live="polite"></div>
+      <button id="homeBtn" class="home-btn" type="button" aria-label="Back to Home" title="Back to Home">⌂ Home</button>
+      <div id="debugPanel" class="debug" aria-live="polite"></div>
+    </aside>
+
+    <main class="stage">
+      <div class="magazine-outer"><div class="magazine-scale"><div id="magazine" role="region" aria-label="Flipbook"></div></div></div>
+    </main>
+  </div>
+
+  <!-- Mobile controls -->
+  <div class="mobile-nav" aria-label="page controls">
+    <button id="mPrev" type="button">⟵ Prev</button>
+    <button id="mHome" type="button">⌂ Home</button>
+    <button id="mNext" type="button">Next ⟶</button>
+  </div>
+
+  <script>
+  // ========= Micro jQuery (offline/blocked-CDN fallback) =========
+  (function(){
+    if(window.jQuery) return;
+    function $(sel){
+      const nodes = (typeof sel==='string')? Array.from(document.querySelectorAll(sel)) : (sel && sel.nodeType? [sel] : Array.from(sel||[]));
+      const api = Object.create($.fn); api.nodes = nodes; return api;
+    }
+    $.fn = {
+      each(fn){ this.nodes.forEach((el,i)=>fn.call(el,i,el)); return this; },
+      html(s){ if(s===undefined) return this.nodes[0]?.innerHTML; this.each(function(){ this.innerHTML=s; }); return this; },
+      children(sel){ let out=[]; this.each(function(){ out=out.concat(Array.from(this.children)); }); if(sel){ out=out.filter(el=> el.matches(sel)); } return $(out); },
+      css(obj){ this.each(function(){ for(const k in obj) this.style[k]=obj[k]; }); return this; },
+      hide(){ return this.css({display:'none'}); }, show(){ return this.css({display:''}); },
+      eq(i){ return $(this.nodes[i]); },
+      on(evt,handler){ this.each(function(){ this.addEventListener(evt,handler); }); return this; },
+      trigger(evt,args){ const e=new CustomEvent(evt,{detail:args}); this.each(function(){ this.dispatchEvent(e); }); return this; },
+      data(key,val){ if(val===undefined){ return this.nodes[0] && (this.nodes[0]._data||{})[key]; } this.each(function(){ this._data=this._data||{}; this._data[key]=val; }); return this; }
+    };
+    window.jQuery = window.$ = $;
+  })();
+
+  // ========= Debug helpers =========
+  const DEBUG = /(?:[?&])debug=1(?:&|$)/.test(location.search);
+  const debugLines = [];
+  function logd(msg){ debugLines.push(msg); if(DEBUG) console.log('[DEBUG]', msg); }
+  function flushDebug(){ const el = document.getElementById('debugPanel'); if(!el) return; if(DEBUG){ el.style.display='block'; el.textContent = debugLines.join('\n'); } }
+
+  // ========= Robust loader for turn.js (with cache-busting) =========
+  function loadScript(src){
+    return new Promise((resolve,reject)=>{
+      const s = document.createElement('script');
+      s.src = src + (src.includes('?') ? '&' : '?') + 'v=' + Date.now();
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      s.referrerPolicy = 'no-referrer';
+      s.onload = ()=> resolve(src);
+      s.onerror = ()=> reject(new Error('Failed to load '+src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureTurn(){
+    if (window.jQuery && jQuery.fn && jQuery.fn.turn) { logd('turn.js already present'); return true; }
+    const candidates = [
+      'https://cdn.jsdelivr.net/gh/blasten/turn.js@4.1.0/turn.min.js',
+      'https://cdn.jsdelivr.net/gh/blasten/turn.js@master/turn.min.js',
+      'https://cdn.jsdelivr.net/npm/turn.js@4/turn.min.js',
+      'https://unpkg.com/turn.js@4/turn.min.js'
+    ];
+    for(const url of candidates){
+      try{ await loadScript(url); if (jQuery.fn && jQuery.fn.turn){ logd('Loaded turn.js from '+url); return true; } }
+      catch(e){ logd('Failed to load from '+url+': '+e.message); }
+    }
+    logd('All CDN loads failed — activating zero-CDN inline shim'); inlineTurnShim(); return false;
+  }
+
+  // ===== DATA =====
+  const RAW_DATA = [
+    {first:"Carmen",middle:"",last:"Castilla",role:"Law Review Editor-in-Chief",year:1980,photo:"1-Carmen_Castilla - Law_Review_Editor_In_Chief.jpg"},
+    {first:"Connie",middle:"",last:"McCardle",role:"Moot Court Board Chairman",year:1980,photo:"2-Connie_McCardle - Moot Court Board Chairman.jpg"},
+    {first:"Libby",middle:"",last:"Bourland",role:"Class President",year:1980,photo:"3-Libby Bourland - Class President.jpg"},
+    {first:"Alex",middle:"",last:"Boyd",role:"Secretary",year:1980,photo:"4-Alex Boyd - Secretary.jpg"},
+
+    {first:"Merrida",middle:"",last:"Coxwell",role:"Moot Court Chairman",year:1980,photo:"Merrida__Coxwell.jpg"},
+    {first:"Dennis",middle:"",last:"Pantazis",role:"Legal Eye Editor",year:1980,photo:"Dennis__Pantazis.jpg"},
+    {first:"Nicki",middle:"",last:"Martinson",role:"Secretary",year:1980,photo:"Nicki__Martinson.jpg"},
+    {first:"Kurt",middle:"",last:"Niernberger",role:"Vice-President",year:1980,photo:"Kurt__Niernberger.jpg"},
+    {first:"George",middle:"",last:"Luter",role:"President",year:1980,photo:"George__Luter.jpg"},
+    {first:"Michael",middle:"",last:"McCollum",role:"Law Review Co-Editor",year:1980,photo:"Michael__McCollum.jpg"},
+    {first:"Sharion",middle:"H",last:"Richardson",role:"Law Review Co-Editor",year:1980,photo:"Sharion_H_Richardson.jpg"},
+    {first:"Woody",middle:"",last:"Davis",role:"Phi Alpha Delta President",year:1980,photo:"Woody__Davis.jpg"},
+    {first:"Lee",middle:"A",last:"Torrans",role:"",year:1980,photo:"Lee_A_Torrans.jpg"},
+    {first:"Susan",middle:"",last:"DeLancey",role:"",year:1980,photo:"Susan__DeLancey.jpg"},
+    {first:"Roland",middle:"B",last:"Wall",role:"",year:1980,photo:"Roland_B_Wall.jpg"},
+    {first:"Hunter",middle:"W",last:"Lundy",role:"",year:1980,photo:"Hunter_W_Lundy.jpg"},
+    {first:"Harold",middle:"F",last:"Smith, Jr",role:"",year:1980,photo:"Harold_F_Smith, Jr.jpg"},
+    {first:"Alice",middle:"D",last:"Goodsell",role:"",year:1980,photo:"Alice_D_Goodsell.jpg"},
+    {first:"Bill",middle:"",last:"May",role:"",year:1980,photo:"Bill__May.jpg"},
+    {first:"William",middle:"F",last:"Travis",role:"",year:1980,photo:"William_F_Travis.jpg"},
+    {first:"John",middle:"M",last:"Simmons",role:"",year:1980,photo:"John_M_Simmons.jpg"},
+    {first:"Richard",middle:"W",last:"Salmon",role:"",year:1980,photo:"Richard_W_Salmon.jpg"},
+    {first:"John",middle:"B",last:"Toney",role:"",year:1980,photo:"John_B_Toney.jpg"},
+    {first:"Terry",middle:"D",last:"McEachern",role:"",year:1980,photo:"Terry_D_McEachern.jpg"},
+    {first:"Hugh",middle:"W",last:"Savage",role:"",year:1980,photo:"Hugh_W_Savage.jpg"},
+    {first:"Rudolph",middle:"",last:"Estess, Jr",role:"",year:1980,photo:"Rudolph__Estess, Jr.jpg"},
+    {first:"Raymond",middle:"A",last:"McLeod",role:"",year:1980,photo:"Raymond_A_McLeod.jpg"},
+    {first:"Kenneth",middle:"E",last:"McNees",role:"",year:1980,photo:"Kenneth_E_McNees.jpg"},
+    {first:"Carl",middle:"D",last:"NeSmith, Jr",role:"",year:1980,photo:"Carl_D_NeSmith, Jr.jpg"},
+    {first:"James",middle:"H",last:"Reddick",role:"",year:1980,photo:"James_H_Reddick.jpg"},
+    {first:"Michael",middle:"J",last:"Vallette",role:"",year:1980,photo:"Michael_J_Vallette.jpg"},
+    {first:"John",middle:"L",last:"Miller",role:"",year:1980,photo:"John_L_Miller.jpg"},
+    {first:"Charles",middle:"E",last:"Griffin, II",role:"",year:1980,photo:"Charles_E_Griffin, II.jpg"},
+    {first:"Vic",middle:"C",last:"Bailey, III",role:"",year:1980,photo:"Vic_C_Bailey, III.jpg"},
+    {first:"Richard",middle:"A",last:"Ayres",role:"",year:1980,photo:"Richard_A_Ayres.jpg"},
+    {first:"Stephen",middle:"R",last:"Graben",role:"",year:1980,photo:"Stephen_R_Graben.jpg"},
+    {first:"Raymond",middle:"A",last:"Fox, Jr",role:"",year:1980,photo:"Raymond_A_Fox, Jr.jpg"},
+    {first:"Marshall",middle:"M",last:"Snyder",role:"",year:1980,photo:"Marshall_M_Snyder.jpg"},
+    {first:"Orville",middle:"",last:"Elkin",role:"",year:1980,photo:"Orville__Elkin.jpg"},
+    {first:"Eileen",middle:"A",last:"Gault",role:"",year:1980,photo:"Eileen_A_Gault.jpg"},
+    {first:"Julian",middle:"D",last:"Thomas",role:"",year:1980,photo:"Julian_D_Thomas.jpg"},
+    {first:"M",middle:"John",last:"Cullinane",role:"",year:1980,photo:"M_John_Cullinane.jpg"},
+    {first:"Thomas",middle:"L",last:"Stennis",role:"",year:1980,photo:"Thomas_L_Stennis.jpg"},
+    {first:"Bobby",middle:"R",last:"Long",role:"",year:1980,photo:"Bobby_R_Long.jpg"},
+    {first:"Robert",middle:"D",last:"Evans",role:"",year:1980,photo:"Robert_D_Evans.jpg"},
+    {first:"Marcus",middle:"M",last:"Wilson",role:"",year:1980,photo:"Marcus_M_Wilson.jpg"},
+    {first:"David",middle:"",last:"Oliver",role:"",year:1980,photo:"David__Oliver.jpg"},
+    {first:"E",middle:"B",last:"Martin",role:"",year:1980,photo:"E_B_Martin.jpg"},
+    {first:"Mary",middle:"M",last:"Bowers",role:"",year:1980,photo:"Mary_M_Bowers.jpg"},
+    {first:"Gilbert",middle:"W",last:"Renfrow",role:"",year:1980,photo:"Gilbert_W_Renfrow.jpg"},
+    {first:"Michael",middle:"F",last:"Walker, Sr",role:"",year:1980,photo:"Michael_F_Walker, Sr.jpg"},
+    {first:"Phillip",middle:"A",last:"Poitevin",role:"",year:1980,photo:"Phillip_A_Poitevin.jpg"},
+    {first:"Susan",middle:"F",last:"Brown",role:"",year:1980,photo:"Susan_F_Brown.jpg"},
+    {first:"Walter",middle:"J",last:"Duncan",role:"",year:1980,photo:"Walter_J_Duncan.jpg"},
+    {first:"Elizabeth",middle:"A",last:"Butchart",role:"",year:1980,photo:"Elizabeth_A_Butchart.jpg"},
+    {first:"J",middle:"Michael",last:"Maloney",role:"",year:1980,photo:"J_Michael_Maloney.jpg"},
+    {first:"Gregory",middle:"E",last:"Tonore",role:"",year:1980,photo:"Gregory_E_Tonore.jpg"},
+    {first:"Joseph",middle:"F",last:"Dempsey",role:"",year:1980,photo:"Joseph_F_Dempsey.jpg"},
+    {first:"B",middle:"T",last:"Batson, Jr",role:"",year:1980,photo:"B_T_Batson, Jr.jpg"},
+    {first:"Hydrick",middle:"D",last:"Zimmerman, Jr",role:"",year:1980,photo:"Hydrick_D_Zimmerman, Jr.jpg"},
+    {first:"Clyde",middle:"W",last:"Galloway, Jr",role:"",year:1980,photo:"Clyde_W_Galloway, Jr.jpg"},
+    {first:"James",middle:"G",last:"Wyly, III",role:"",year:1980,photo:"James_G_Wyly, III.jpg"},
+    {first:"David",middle:"A",last:"Bowers",role:"",year:1980,photo:"David_A_Bowers.jpg"},
+    {first:"Ronald",middle:"E",last:"Witt",role:"",year:1980,photo:"Ronald_E_Witt.jpg"},
+    {first:"Kerry",middle:"R",last:"Gaston",role:"",year:1980,photo:"Kerry_R_Gaston.jpg"},
+    {first:"Thad",middle:"",last:"Henley",role:"",year:1980,photo:"Thad__Henley.jpg"},
+    {first:"J",middle:"Allan",last:"Torrence",role:"",year:1980,photo:"J_Allan_Torrence.jpg"},
+    {first:"Danny",middle:"T",last:"Harrell",role:"",year:1980,photo:"Danny_T_Harrell.jpg"},
+    {first:"Marie",middle:"",last:"Halvatzis",role:"",year:1980,photo:"Marie__Halvatzis.jpg"},
+    {first:"Clark",middle:"T",last:"Colvin",role:"",year:1980,photo:"Clark_T_Colvin.jpg"},
+    {first:"James",middle:"R",last:"West",role:"",year:1980,photo:"James_R_West.jpg"},
+    {first:"Bryan",middle:"M",last:"Barry",role:"",year:1980,photo:"Bryan_M_Barry.jpg"},
+    {first:"Ronald",middle:"L",last:"Boutwell",role:"",year:1980,photo:"Ronald_L_Boutwell.jpg"},
+    {first:"Roger",middle:"",last:"Meagher",role:"",year:1980,photo:"Roger__Meagher.jpg"},
+    {first:"Stephen",middle:"E.",last:"Little",role:"",year:1980,photo:"Stephen_E._Little.jpg"},
+    {first:"George",middle:"I",last:"Dewrell",role:"",year:1980,photo:"George_I_Dewrell.jpg"},
+    {first:"John",middle:"L",last:"Hunt",role:"",year:1980,photo:"John_L_Hunt.jpg"},
+    {first:"Phillip",middle:"C",last:"Carter",role:"",year:1980,photo:"Phillip_C_Carter.jpg"},
+    {first:"John",middle:"",last:"Kilcrease",role:"",year:1980,photo:"John__Kilcrease.jpg"},
+    {first:"James",middle:"W",last:"Tongue",role:"",year:1980,photo:"James_W_Tongue.jpg"},
+    {first:"Douglas",middle:"M",last:"Weaver",role:"",year:1980,photo:"Douglas_M_Weaver.jpg"},
+    {first:"Lucien",middle:"L",last:"Bougeois",role:"",year:1980,photo:"Lucien_L_Bougeois.jpg"},
+    {first:"Glenn",middle:"",last:"Rishel",role:"",year:1980,photo:"Glenn__Rishel.jpg"},
+    {first:"Donald",middle:"W",last:"Boykin",role:"",year:1980,photo:"Donald_W_Boykin.jpg"},
+    {first:"Michael",middle:"D",last:"Phillips",role:"",year:1980,photo:"Michael_D_Phillips.jpg"},
+    {first:"Fielding",middle:"L",last:"Wright, III",role:"",year:1980,photo:"Fielding_L_Wright, III.jpg"},
+    {first:"Dan",middle:"",last:"Stewart",role:"",year:1980,photo:"Dan__Stewart.jpg"},
+    {first:"Mark",middle:"",last:"Sledge",role:"",year:1980,photo:"Mark__Sledge.jpg"},
+    {first:"Dwight",middle:"",last:"Pickle",role:"",year:1980,photo:"Dwight__Pickle.jpg"},
+    {first:"Lanny",middle:"",last:"Robinson",role:"",year:1980,photo:"Lanny__Robinson.jpg"},
+    {first:"M",middle:"Don",last:"Westbrook",role:"",year:1980,photo:"M_Don_Westbrook.jpg"},
+    {first:"Diane",middle:"",last:"Haden",role:"",year:1980,photo:"Diane__Haden.jpg"},
+    {first:"Ronald",middle:"",last:"McAlpin",role:"",year:1980,photo:"Ronald__McAlpin.jpg"},
+    {first:"Joanne",middle:"",last:"Samson",role:"",year:1980,photo:"Joanne__Samson.jpg"},
+    {first:"Senith",middle:"",last:"Tipton",role:"",year:1980,photo:"Senith__Tipton.jpg"},
+    {first:"Jeanette",middle:"",last:"Wharton",role:"",year:1980,photo:"Jeanette__Wharton.jpg"},
+    {first:"Ronnie",middle:"G",last:"Penton",role:"",year:1980,photo:"Ronnie_G_Penton.jpg"},
+    {first:"Sarah",middle:"A",last:"O'Reilly",role:"",year:1980,photo:"Sarah_A_O'Reilly.jpg"},
+    {first:"Judy",middle:"",last:"Gambrell",role:"",year:1980,photo:"Judy__Gambrell.jpg"},
+    {first:"Margaret",middle:"E",last:"Walker",role:"",year:1980,photo:"Margaret_E_Walker.jpg"},
+    {first:"Fant",middle:"",last:"Fangher, Jr",role:"",year:1980,photo:"Fant__Fangher, Jr.jpg"},
+    {first:"Timothy",middle:"L",last:"Gowan",role:"",year:1980,photo:"Timothy_L_Gowan.jpg"},
+    {first:"Jan",middle:"",last:"Garrick",role:"",year:1980,photo:"Jan__Garrick.jpg"},
+    {first:"Paul",middle:"",last:"DeHoff",role:"",year:1980,photo:"Paul__DeHoff.jpg"},
+    {first:"Steven",middle:"",last:"Baker",role:"",year:1980,photo:"Steven__Baker.jpg"},
+    {first:"Robin",middle:"",last:"Fiser",role:"",year:1980,photo:"Robin__Fiser.jpg"},
+    {first:"Joanne",middle:"",last:"Ratliff",role:"",year:1980,photo:"Joanne__Ratliff.jpg"},
+    {first:"Jim",middle:"",last:"Bullock",role:"",year:1980,photo:"Jim__Bullock.jpg"},
+    {first:"Leonard",middle:"",last:"Conners",role:"",year:1980,photo:"Leonard__Conners.jpg"},
+    {first:"Mary",middle:"A",last:"Smith",role:"",year:1980,photo:"Mary_A_Smith.jpg"},
+    {first:"Suzanne",middle:"",last:"Hale",role:"",year:1980,photo:"Suzanne__Hale.jpg"},
+    {first:"Damian",middle:"",last:"Ozark",role:"",year:1980,photo:"Damian__Ozark.jpg"},
+    {first:"Tiny",middle:"",last:"Geiger",role:"",year:1980,photo:"Tiny__Geiger.jpg"},
+    {first:"Beth",middle:"",last:"Featherston",role:"",year:1980,photo:"Beth__Featherston.jpg"},
+    {first:"Ellen",middle:"G",last:"Bonner",role:"",year:1980,photo:"Ellen_G_Bonner.jpg"},
+    {first:"David",middle:"A",last:"Yost",role:"",year:1980,photo:"David_A_Yost.jpg"},
+    {first:"Reid",middle:"",last:"Phillips",role:"",year:1980,photo:"Reid__Phillips.jpg"},
+    {first:"Charles",middle:"",last:"Mikhail",role:"Moot Court Chairman",year:1980,photo:"Charles__Mikhail.jpg"}
+  ];
+
+  const ALUMNI_DATA = RAW_DATA.map(p=>({
+    ...p,
+    classYear: p.year,
+    company: 'MC Law School',
+    tags: p.role ? [p.role] : []
+  }));
+
+  const fullName = (p) => [p.first,p.middle,p.last].filter(Boolean).join(' ');
+  const lastInitial = (p) => (p.last?.[0]||'').toUpperCase();
+
+  function groupByInitial(data){
+    const map = {};
+    for(const p of data.slice().sort((a,b)=> (a.last||'').localeCompare(b.last||''))){
+      const key = lastInitial(p) || '#';
+      (map[key] = map[key] || []).push(p);
+    }
+    return map;
+  }
+
+  function safePhotoSrc(p){
+    return p.photo ? encodeURI(p.photo) : '';
+  }
+
+  function cardHTML(p){
+    const safeTags = (p.tags||[]).slice(0,4).map(t=>`<span class="tag">${t}</span>`).join('');
+    const initials = (p.first+" "+(p.middle||'')+" "+p.last).replace(/[^A-Za-z]/g,' ').trim().split(/\s+/).map(s=>s[0]).join('').slice(0,3).toUpperCase()||'MC';
+    const placeholder = `https://placehold.co/300x300/e2e8f0/64748b?text=${encodeURIComponent(initials)}`;
+    const src = safePhotoSrc(p) || placeholder;
+    const onErr = `this.onerror=null;this.src='${placeholder}'`;
+    return `
+      <article class="card" role="listitem">
+        <img loading="lazy" src="${src}" alt="Photo of ${fullName(p)}" onerror="${onErr}" />
+        <div>
+          <h4>${fullName(p)} <span style="font-weight:400;color:#64748b">'${String(p.classYear).slice(-2)}</span></h4>
+          <div class="meta">${p.role || ''}${p.company && p.role ? ' • ' + p.company : (p.company || '')}</div>
+          <div class="tags">${safeTags}</div>
+        </div>
+      </article>`;
+  }
+
+  // ===== Featured logic (broadened) =====
+  function isFeaturedOfficer(p){
+    const role = (p.role || '').toLowerCase();
+    if(!role) return false;
+    if(role.includes('phi alpha delta')) return false; // exclude club role by default
+    if(/\b(class\s+)?president\b/.test(role)) return true;
+    if(/\bvice[-\s]?president\b/.test(role)) return true;
+    if(/\bsecretary\b/.test(role)) return true;
+    if(/\btreasurer\b/.test(role)) return true;
+    if(/\blaw\s*review\b/.test(role)) return true;         // Editor-in-Chief, Co-Editor, etc.
+    if(/\bmoot\s*court\b/.test(role)) return true;         // Board chair/chairman
+    if(/\blegal\s*eye\s*editor\b/.test(role)) return true;// Legal Eye Editor
+    return false;
+  }
+
+  function featuredCardHTML(p){
+    const initials = (p.first+" "+(p.middle||'')+" "+p.last).replace(/[^A-Za-z]/g,' ').trim().split(/\s+/).map(s=>s[0]).join('').slice(0,3).toUpperCase()||'MC';
+    const placeholder = `https://placehold.co/200x200/e2e8f0/64748b?text=${encodeURIComponent(initials)}`;
+    const src = safePhotoSrc(p) || placeholder;
+    return `<article class=\"fcard\"><img src=\"${src}\" alt=\"Photo of ${fullName(p)}\" onerror=\"this.onerror=null;this.src='${placeholder}'\"/><div><h4>${fullName(p)} <span style=\"font-weight:400;color:#94a3b8\">'${String(p.classYear).slice(-2)}</span></h4><div class=\"frole\">${p.role||''}</div></div></article>`;
+  }
+
+  function coverWithFeaturedHTML(title, subtitle, featured){
+    return `
+      <div class="page cover">
+        <div>
+          <h2>${title}</h2>
+          <div class="sub">${subtitle || ''}</div>
+          <section class="featured">
+            <h3>Featured — Officers & Editors</h3>
+            <div class="fgrid">${featured.map(featuredCardHTML).join('')}</div>
+          </section>
+        </div>
+      </div>`;
+  }
+
+  // ===== Flipbook pages =====
+  const PAGE_SIZE = 4; // 4 cards/page
+
+  function cardsPageHTML(people,pageNum){
+    return `<div class="page"><div class="jump" aria-hidden="true">Directory</div><div class="cards" role="list">${people.map(cardHTML).join('')}</div><div class="num">${pageNum}</div></div>`;
+  }
+  function dividerPageHTML(letter,pageNum){
+    return `<div class="page divider"><h3>${letter}</h3><div class="num">${pageNum}</div></div>`;
+  }
+
+  function buildPages(data){
+    const pages = [];
+    const featured = data.filter(isFeaturedOfficer);
+    pages.push(coverWithFeaturedHTML('MC Law School Composite Project','Class of 1980 • Alumni Year 1979–1980', featured));
+
+    const grouped = groupByInitial(data);
+    const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const letterToPage = {};
+    let pageCounter = 2; // cover is page 1
+
+    for(const letter of alpha){
+      const list = grouped[letter];
+      if(!list || !list.length) continue;
+      // Divider
+      pages.push(dividerPageHTML(letter,pageCounter++));
+      // Map A–Z to the FIRST CARD page (skip divider)
+      letterToPage[letter] = pages.length + 1; // 1-indexed
+      // Card pages
+      for(let i=0;i<list.length;i+=PAGE_SIZE){
+        pages.push(cardsPageHTML(list.slice(i,i+PAGE_SIZE),pageCounter++));
+      }
+    }
+    return {pages,letterToPage};
+  }
+
+  function renderAZ(letterToPage){
+    const container = document.querySelector('.az');
+    container.innerHTML = '';
+    for(const l of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = l;
+      if(!letterToPage[l]) btn.disabled = true;
+      btn.addEventListener('click',()=>jumpToLetter(l));
+      container.appendChild(btn);
+    }
+  }
+
+  function initFlipbook(pagesHTML){
+    const $mag = $('#magazine');
+    $mag.html(pagesHTML.join(''));
+
+    // Initialize turn.js (or shim) AFTER content is in the DOM
+    $mag.turn({ 
+      width:900, 
+      height:600, 
+      autoCenter:true, 
+      elevation:50, 
+      gradients:true, 
+      duration:700,
+      display:'single'
+    });
+
+    // Keyboard nav (prevent page scroll on arrows)
+    $(document).on('keydown', (e)=>{ 
+      if(e.key==='ArrowLeft'){ e.preventDefault(); $mag.turn('previous'); }
+      if(e.key==='ArrowRight'){ e.preventDefault(); $mag.turn('next'); }
+    });
+
+    // Responsive scale to fit container (letterboxed)
+    const rescale = ()=>{
+      const outer = document.querySelector('.magazine-outer');
+      const mag = document.getElementById('magazine');
+      const scaleWrap = document.querySelector('.magazine-scale');
+      const mnav = document.querySelector('.mobile-nav');
+      if(!outer||!mag) return;
+      let availH = outer.clientHeight;
+      // account for floating mobile bar height on small screens
+      if(window.matchMedia('(max-width:900px)').matches && mnav){
+        const styles = getComputedStyle(mnav);
+        const navH = mnav.offsetHeight + parseFloat(styles.marginTop||0) + parseFloat(styles.marginBottom||0) + 8;
+        availH = Math.max(outer.clientHeight - navH, 200);
+      }
+      const scale = Math.min(outer.clientWidth/900, availH/600, 1);
+      mag.style.setProperty('--scale', String(scale || 1));
+      if(scaleWrap){
+        const op = Math.min(0.55, Math.max(0.12, (1 - (scale||1)) * 0.9));
+        scaleWrap.style.setProperty('--vignette', String(op));
+      }
+    };
+    window.addEventListener('resize', ()=>requestAnimationFrame(rescale));
+    rescale();
+
+    // Page stat + Home button visibility
+    const stat = document.getElementById('pageStat');
+    const homeBtn = document.getElementById('homeBtn');
+    const updateStat = (page)=>{
+      const total = $mag.turn('pages');
+      stat.textContent = `Page ${page} of ${total}`;
+      if(homeBtn) homeBtn.hidden = (page === 1);
+    };
+    $mag.on('turned', (_e, page)=> updateStat(page));
+    updateStat(1);
+
+    // Touch swipe for kiosks / mobile Safari
+    (function(){
+      const el = document.getElementById('magazine');
+      let sx=0, sy=0, dx=0, dy=0;
+      el.addEventListener('touchstart', (e)=>{ const t=e.touches[0]; sx=t.clientX; sy=t.clientY; dx=0; dy=0; }, {passive:true});
+      el.addEventListener('touchmove', (e)=>{ const t=e.touches[0]; dx=t.clientX-sx; dy=t.clientY-sy; }, {passive:true});
+      el.addEventListener('touchend', ()=>{ if(Math.abs(dx)>50 && Math.abs(dy)<40){ if(dx<0) $('#magazine').turn('next'); else $('#magazine').turn('previous'); } }, {passive:true});
+    })();
+
+    // Buttons
+    document.getElementById('prev').onclick = ()=> $mag.turn('previous');
+    document.getElementById('next').onclick = ()=> $mag.turn('next');
+    const mPrev = document.getElementById('mPrev');
+    const mHome = document.getElementById('mHome');
+    const mNext = document.getElementById('mNext');
+    if(mPrev) mPrev.onclick = ()=> $mag.turn('previous');
+    if(mHome) mHome.onclick = ()=> $mag.turn('page', 1);
+    if(mNext) mNext.onclick = ()=> $mag.turn('next');
+    if(homeBtn){ homeBtn.addEventListener('click', ()=> $mag.turn('page', 1)); }
+
+    return { fallback:false, $mag };
+  }
+
+  function jumpToLetter(letter){
+    const page = letterIndex[letter];
+    if(page!=null){ $('#magazine').turn && $('#magazine').turn('page', Number(page)); }
+  }
+
+  function setupSearch(){
+    const input=document.getElementById('search');
+    const btn=document.getElementById('btnSearch');
+    function findAndJump(){
+      const q=input.value.trim().toLowerCase(); 
+      if(!q) return;
+      const hit = indexedPeople.find(p=> p.full.includes(q) || p.role.includes(q) || String(p.year).includes(q));
+      if(!hit){ 
+        alert('No matches found for "' + input.value.trim() + '"'); 
+        return; 
+      }
+      $('#magazine').turn && $('#magazine').turn('page', hit.page);
+    }
+    btn.addEventListener('click',findAndJump);
+    input.addEventListener('keydown',(e)=>{ if(e.key==='Enter') findAndJump(); });
+  }
+
+  // ===== Tiny test harness (run with ?debug=1) =====
+  function runTests(ctx){
+    const results = [];
+    const pass = (name)=> results.push('✔ ' + name);
+    const fail = (name,msg)=> results.push('✘ ' + name + (msg?': '+msg:''));
+
+    try { if(jQuery && jQuery.fn) pass('jQuery present'); else fail('jQuery present'); } catch(e){ fail('jQuery present', e.message); }
+    try { if(jQuery.fn.turn) pass('turn API present'); else fail('turn API present'); } catch(e){ fail('turn.js check', e.message); }
+
+    try {
+      const grouped = groupByInitial(ALUMNI_DATA);
+      if(grouped['C'] && grouped['C'].length>0) pass('Grouping by initial (C)'); else fail('Grouping by initial (C)');
+      if(grouped['O'] && grouped['O'].some(p=>p.last.startsWith("O'"))) pass("Handles O'Reilly last name"); else fail("Handles O'Reilly last name");
+    } catch(e){ fail('Grouping tests', e.message); }
+
+    try {
+      const letters = Object.keys(letterIndex);
+      if(letters.length>0) pass('A–Z index built'); else fail('A–Z index built');
+    } catch(e){ fail('A–Z index built', e.message); }
+
+    try {
+      const total = $('#magazine').turn('pages');
+      if(Number.isFinite(total) && total > 1) pass('Flipbook page count > 1'); else fail('Flipbook page count');
+    } catch(e){ fail('Flipbook page count', e.message); }
+
+    // NEW tests: featured logic
+    try {
+      const shouldInclude = [
+        'Class President', 'President', 'Vice-President', 'Secretary', 'Treasurer',
+        'Law Review Editor-in-Chief', 'Law Review Co-Editor', 'Moot Court Board Chairman', 'Legal Eye Editor'
+      ];
+      const shouldExclude = ['Phi Alpha Delta President'];
+      const inc = shouldInclude.every(r=> isFeaturedOfficer({role:r}));
+      const exc = shouldExclude.every(r=> !isFeaturedOfficer({role:r}));
+      if(inc) pass('Featured includes officers & editors roles'); else fail('Featured include set');
+      if(exc) pass('Featured excludes club president'); else fail('Featured exclude set');
+    } catch(e){ fail('Featured logic tests', e.message); }
+
+    logd(results.join('\n'));
+    flushDebug();
+  }
+
+  // ===== Inline turn.js-compatible shim (zero-CDN mode) =====
+  function inlineTurnShim(){
+    if(jQuery.fn && jQuery.fn.turn) return; // don't override if present
+    const ev = (jq, name, ...args)=>{ try{ jq.trigger(name, args); }catch(_){} };
+    jQuery.fn.turn = function(arg, val){
+      const $root = this;
+      // INIT
+      if(typeof arg === 'object' || arg === undefined){
+        const opts = arg || {};
+        const $pages = $root.children('.page');
+        const arr = $pages.nodes || Array.from($pages);
+        const total = arr.length;
+        const state = { idx:1, total, opts };
+        $root.data('turn-state', state);
+        arr.forEach(el=>{ el.style.position='absolute'; el.style.top=0; el.style.left=0; el.style.width='100%'; el.style.height='100%'; el.style.display='none'; el.classList.remove('flip-enter','flip-exit'); });
+        if(arr[0]) arr[0].style.display='';
+        // Motion prefs
+        if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+          document.documentElement.style.setProperty('--flip-duration','1ms');
+        } else if(state.opts.duration){
+          document.documentElement.style.setProperty('--flip-duration', state.opts.duration+'ms');
+        }
+        if(state.opts.easing){ document.documentElement.style.setProperty('--flip-ease', state.opts.easing); }
+        return $root;
+      }
+      const state = $root.data('turn-state');
+      if(!state) return $root;
+      const arr = ($root.children('.page').nodes) || Array.from($root.children('.page'));
+      const rootEl = ($root.nodes && $root.nodes[0]) || document.getElementById('magazine');
+      const showPage = (to)=>{
+        to = Math.max(1, Math.min(state.total, to));
+        if(to === state.idx) return;
+        const from = state.idx; state.idx = to;
+        const fromEl = arr[from-1];
+        const toEl = arr[to-1];
+        if(!fromEl || !toEl) return;
+        toEl.classList.add('flip-enter'); toEl.style.display='';
+        fromEl.classList.add('flip-exit');
+        rootEl.classList.add('animating');
+        ev($root, 'turning', to);
+        const dur = getComputedStyle(document.documentElement).getPropertyValue('--flip-duration').trim() || '700ms';
+        const ms = parseFloat(dur);
+        setTimeout(()=>{
+          fromEl.style.display='none'; fromEl.classList.remove('flip-exit');
+          toEl.classList.remove('flip-enter');
+          rootEl.classList.remove('animating');
+          ev($root, 'turned', to);
+        }, isNaN(ms)?700:ms);
+      };
+      if(arg === 'pages'){ return state.total; }
+      if(arg === 'page'){ if(val!=null){ showPage(Number(val)); return $root; } return state.idx; }
+      if(arg === 'next'){ showPage(state.idx+1); return $root; }
+      if(arg === 'previous'){ showPage(state.idx-1); return $root; }
+      if(arg === 'on'){ $root.on(val, arguments[2]); return $root; }
+      return $root;
+    };
+  }
+
+  // ===== Build / Init =====
+  let letterIndex={};
+  let indexedPeople=[];
+  (async function start(){
+    try {
+      await ensureTurn().catch(e=>{ logd(e.message); });
+      const {pages,letterToPage}=buildPages(ALUMNI_DATA);
+      letterIndex=letterToPage; 
+      renderAZ(letterIndex); 
+      const ctx = initFlipbook(pages);
+      document.getElementById('count').textContent=String(ALUMNI_DATA.length);
+
+      // Build simple search index (maps to card pages, not divider pages)
+      const grouped=groupByInitial(ALUMNI_DATA);
+      let currentPage=2; // cover is 1
+      for(const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){
+        const list=grouped[L]; 
+        if(!list||!list.length) continue;
+        currentPage++; // skip divider page
+        for(let i=0;i<list.length;i+=PAGE_SIZE){
+          const slice=list.slice(i,i+PAGE_SIZE);
+          for(const p of slice){ 
+            indexedPeople.push({ 
+              full:(fullName(p)+' '+(p.role||'')).toLowerCase(), 
+              role:(p.role||'').toLowerCase(), 
+              year:p.classYear, 
+              page:currentPage 
+            }); 
+          }
+          currentPage++;
+        }
+      }
+      setupSearch();
+      runTests(ctx);
+    } catch(err) {
+      console.error('Initialization error:', err);
+      alert('Error loading flipbook: ' + err.message);
+      logd('Init error: '+err.message);
+      flushDebug();
+    }
+  })();
+  </script>
+</body>
+</html>
